@@ -847,6 +847,24 @@ function checkVencimientos(){
   openOv('ov-alerta');
 }
 
+// ── FILTRO POR SOLICITANTE (Todas las solicitudes, Seguimiento, Tesorería) ──
+let filtroSolicitante='';
+function filtrarPorSolicitante(lista){
+  return filtroSolicitante?lista.filter(s=>(s.solicitante||'')===filtroSolicitante):lista;
+}
+function filtroSolicitanteHTML(renderFn){
+  const nombres=[...new Set(solicitudes.map(s=>s.solicitante).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
+  const q=v=>String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  return `<div style="display:flex;align-items:center;gap:8px;margin-bottom:1rem;flex-wrap:wrap">
+    <label style="font-size:12px;color:var(--text2);white-space:nowrap"><i class="ti ti-user"></i> Solicitante</label>
+    <select style="width:auto;min-width:220px;max-width:100%" onchange="filtroSolicitante=this.value;${renderFn}()">
+      <option value="">Todos</option>
+      ${nombres.map(n=>`<option value="${q(n)}"${n===filtroSolicitante?' selected':''}>${q(n)}</option>`).join('')}
+    </select>
+    ${filtroSolicitante?`<button class="fbtn" onclick="filtroSolicitante='';${renderFn}()"><i class="ti ti-x"></i> Quitar filtro</button>`:''}
+  </div>`;
+}
+
 // ── PANEL SOLICITUDES ──────────────────────────────────────────
 function renderSolicitudes(){
   const el=document.getElementById('panel-solicitudes');
@@ -854,21 +872,21 @@ function renderSolicitudes(){
   const isA=ROL==='autorizante';
 
   let lista;
-  if(isT) lista=solicitudes;
+  if(isT) lista=filtrarPorSolicitante(solicitudes);
   else if(isA) lista=solicitudes.filter(s=>s.emailAutorizante&&s.emailAutorizante.toLowerCase()===USER.email.toLowerCase());
   else lista=solicitudes.filter(s=>s.email&&s.email.toLowerCase()===USER.email.toLowerCase());
 
   if(!lista.length){
-    el.innerHTML=`<div class="card" style="text-align:center;padding:3rem">
+    el.innerHTML=`${isT?filtroSolicitanteHTML('renderSolicitudes'):''}<div class="card" style="text-align:center;padding:3rem">
       <i class="ti ti-route" style="font-size:48px;color:var(--text2)"></i>
-      <p style="margin-top:1rem;color:var(--text2)">${isA?'No tenés solicitudes pendientes de autorización.':isT?'No hay solicitudes.':'No tenés solicitudes activas.'}</p>
+      <p style="margin-top:1rem;color:var(--text2)">${isA?'No tenés solicitudes pendientes de autorización.':isT?(filtroSolicitante?'No hay solicitudes de este solicitante.':'No hay solicitudes.'):'No tenés solicitudes activas.'}</p>
       ${!isT&&!isA?`<button class="btn pr" style="margin-top:1rem" onclick="nuevaSolicitud()"><i class="ti ti-plus"></i> Nueva gira</button>`:''}
     </div>`;return;
   }
 
   lista=[...lista].sort((a,b)=>(b.fechaSalida||'').localeCompare(a.fechaSalida||''));
 
-  el.innerHTML=lista.map(s=>{
+  el.innerHTML=(isT?filtroSolicitanteHTML('renderSolicitudes'):'')+lista.map(s=>{
     const idx=solicitudes.indexOf(s);
     const tot=total(s),gas=gastado(s);
     const venc=estaVencida(s),dr=diasRestantes(s);
@@ -944,7 +962,7 @@ function renderSolicitudes(){
 // ── SEGUIMIENTO ────────────────────────────────────────────────
 function renderSeguimiento(){
   const el=document.getElementById('panel-seguimiento');
-  const todo=solicitudes.filter(s=>s.status!=='borrador');
+  const todo=filtrarPorSolicitante(solicitudes).filter(s=>s.status!=='borrador');
   const groups={
     todos:todo,
     activas:todo.filter(s=>['pendiente','auth_pendiente','autorizado','aprobado'].includes(s.status)),
@@ -955,6 +973,7 @@ function renderSeguimiento(){
   };
   const filtered=groups[filterSeg]||todo;
   el.innerHTML=`
+    ${filtroSolicitanteHTML('renderSeguimiento')}
     <div class="fbar">
       ${Object.entries({todos:'Todas',activas:'En curso',vencidas:'Vencidas',auth:'Esperando autorización',rendidas:'Rendidas',cerradas:'Cerradas'}).map(([k,l])=>
         `<button class="fbtn${filterSeg===k?' on':''}" onclick="filterSeg='${k}';renderSeguimiento()">
@@ -1687,8 +1706,8 @@ function renderGastoTable(){
   if(!gastoRows.length){el.innerHTML=`<p style="font-size:13px;color:var(--text2);text-align:center;padding:1rem">Sin comprobantes cargados.</p>`;updR();return;}
   if(ro){
     // Vista solo lectura — tabla simple
-    el.innerHTML=`<table class="gt"><colgroup><col style="width:25%"><col style="width:30%"><col style="width:28%"><col style="width:17%"></colgroup>
-      <thead><tr><th style="width:90px">Fecha</th><th>Tipo</th><th>Rubro</th><th>Detalle</th><th style="text-align:right">Importe</th><th style="width:80px;text-align:center">Comprobante</th></tr></thead>
+    el.innerHTML=`<table class="gt"><colgroup><col style="width:11%"><col style="width:16%"><col style="width:22%"><col style="width:25%"><col style="width:13%"><col style="width:13%"></colgroup>
+      <thead><tr><th>Fecha</th><th>Tipo</th><th>Rubro</th><th>Detalle</th><th style="text-align:right">Importe</th><th style="text-align:center">Comprobante</th></tr></thead>
       <tbody>${gastoRows.map((g,gi)=>`<tr>
         <td style="font-size:12px;white-space:nowrap">${fechaCorta(g.fechaComprobante)}</td>
         <td>${g.tipo}</td>
@@ -1993,12 +2012,14 @@ function reenviarRendicion(){_enviarRend();}
 function renderTesoreria(){
   updateBadges();
   const el=document.getElementById('panel-tesoreria');
-  const pend=solicitudes.filter(s=>s.status==='pendiente'||s.status==='autorizado');
-  const rend=solicitudes.filter(s=>s.status==='rendido');
-  const auth=solicitudes.filter(s=>s.status==='auth_pendiente');
-  const cerr=solicitudes.filter(s=>s.status==='cerrado');
+  const base=filtrarPorSolicitante(solicitudes);
+  const pend=base.filter(s=>s.status==='pendiente'||s.status==='autorizado');
+  const rend=base.filter(s=>s.status==='rendido');
+  const auth=base.filter(s=>s.status==='auth_pendiente');
+  const cerr=base.filter(s=>s.status==='cerrado');
 
   el.innerHTML=`
+    ${filtroSolicitanteHTML('renderTesoreria')}
     ${auth.length?`<div class="ctitle" style="margin-bottom:.75rem;color:var(--pu-t)"><i class="ti ti-shield-check"></i> Esperando autorización externa</div>
     ${auth.map(s=>`<div class="card pu" style="margin-bottom:1rem">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px">
@@ -2073,7 +2094,7 @@ function renderTesoreria(){
 
     ${!pend.length&&!rend.length&&!auth.length&&!cerr.length?`<div class="card" style="text-align:center;padding:3rem">
       <i class="ti ti-building-bank" style="font-size:48px;color:var(--text2)"></i>
-      <p style="margin-top:1rem;color:var(--text2)">Sin movimientos pendientes.</p>
+      <p style="margin-top:1rem;color:var(--text2)">${filtroSolicitante?'Sin movimientos para este solicitante.':'Sin movimientos pendientes.'}</p>
     </div>`:''}
   `;
 }
