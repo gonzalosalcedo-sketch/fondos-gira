@@ -748,7 +748,7 @@ function parseSol(s){
     id:s.ID||s.id||'',status:s.Status||s.status||'borrador',
     solicitante:s.Solicitante||'',email:s.EmailSolicitante||s.email||'',
     jefe:s.Jefe||'',destino:s.Destino||'',
-    fechaSalida:s.FechaSalida||'',fechaLlegada:s.FechaLlegada||'',
+    fechaSalida:fechaISO(s.FechaSalida),fechaLlegada:fechaISO(s.FechaLlegada),
     dias:parseInt(s.Dias)||0,
     viaticos:parseFloat(s.Viaticos)||0,
     hospedaje:parseFloat(s.Hospedaje)||0,
@@ -766,7 +766,7 @@ function parseSol(s){
 
 // ── HELPERS ────────────────────────────────────────────────────
 function fmt(n){return'$'+Math.round(n||0).toLocaleString('es-AR')}
-function diasDesde(f){if(!f)return null;const d=new Date(f);d.setHours(0,0,0,0);return Math.floor((TODAY-d)/86400000)}
+function diasDesde(f){if(!f)return null;const iso=fechaISO(f);if(!iso)return null;const p=iso.split('-');const d=new Date(+p[0],+p[1]-1,+p[2]);return Math.floor((TODAY-d)/86400000)}
 function estaVencida(s){if(s.status!=='aprobado')return false;const d=diasDesde(s.fechaLlegada);return d!==null&&d>CFG.diasLimite}
 function diasRestantes(s){if(s.status!=='aprobado'||!s.fechaLlegada)return null;return CFG.diasLimite-(diasDesde(s.fechaLlegada)||0)}
 function total(s){return(s.viaticos||0)+(s.hospedaje||0)+(s.reserva||0)}
@@ -840,7 +840,7 @@ function checkVencimientos(){
     <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:0.5px solid var(--er-b);border-radius:var(--r);margin-bottom:8px;background:var(--bg)">
       <div>
         <div style="font-weight:500;font-size:13px">${s.destino}</div>
-        <div style="font-size:12px;color:var(--text2)">${s.solicitante} · <span class="idchip">${s.id}</span> · Regresó ${s.fechaLlegada}</div>
+        <div style="font-size:12px;color:var(--text2)">${s.solicitante} · <span class="idchip">${s.id}</span> · Regresó ${fechaCorta(s.fechaLlegada)}</div>
       </div>
       <div style="font-weight:500;color:var(--er-t)">${diasDesde(s.fechaLlegada)} días</div>
     </div>`).join('');
@@ -934,7 +934,7 @@ function renderSolicitudes(){
           <div style="font-size:12px;color:var(--text2);display:flex;flex-wrap:wrap;gap:8px;align-items:center">
             ${isT||isA?`<span>${s.solicitante}</span>`:''}
             <span class="idchip">${s.id}</span>
-            <span>${s.fechaSalida||'?'} → ${s.fechaLlegada||'?'} · ${s.dias||0} días</span>
+            <span>${fechaCorta(s.fechaSalida)} → ${fechaCorta(s.fechaLlegada)} · ${s.dias||0} días</span>
             <span><i class="ti ti-car" style="font-size:11px"></i> ${s.transporte||'—'}</span>
           </div>
         </div>
@@ -990,7 +990,7 @@ function cardSeg(s,idx){
   const pct=tot>0?Math.min(100,Math.round(gas/tot*100)):0;
   const venc=estaVencida(s),dr=diasRestantes(s),dias=diasDesde(s.fechaLlegada);
   const steps=[
-    {l:'Solicitud creada',       sub:s.fechaSalida?`Salida: ${s.fechaSalida}`:'',                 done:true, act:false,err:false,wa:false,pu:false},
+    {l:'Solicitud creada',       sub:s.fechaSalida?`Salida: ${fechaCorta(s.fechaSalida)}`:'',                 done:true, act:false,err:false,wa:false,pu:false},
     {l:'Aprobación tesorero',    sub:['pendiente','auth_pendiente','autorizado'].includes(s.status)?'Pendiente':s.status==='denegado'?'Denegada':'OK',
                                                                                                     done:['aprobado','rendido','observado','cerrado'].includes(s.status),
                                                                                                     act:s.status==='pendiente'||s.status==='autorizado',
@@ -1016,7 +1016,7 @@ function cardSeg(s,idx){
         <div style="font-weight:500;font-size:15px;margin-bottom:3px">${s.destino||'—'}</div>
         <div style="font-size:12px;color:var(--text2);display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <span>${s.solicitante}</span><span class="idchip">${s.id}</span>
-          <span>${s.fechaSalida||'?'} → ${s.fechaLlegada||'?'}</span>
+          <span>${fechaCorta(s.fechaSalida)} → ${fechaCorta(s.fechaLlegada)}</span>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
@@ -1137,7 +1137,7 @@ function renderStep(){
       <div class="rr"><span style="color:var(--text2)">Email</span><strong>${currentSol.email||'—'}</strong></div>
       <div class="rr"><span style="color:var(--text2)">Autorizante</span><strong>${currentSol.jefe||'—'}</strong></div>
       <div class="rr"><span style="color:var(--text2)">Destino</span><strong>${currentSol.destino||'—'}</strong></div>
-      <div class="rr"><span style="color:var(--text2)">Período</span><strong>${currentSol.fechaSalida} → ${currentSol.fechaLlegada} (${currentSol.dias} días)</strong></div>
+      <div class="rr"><span style="color:var(--text2)">Período</span><strong>${fechaCorta(currentSol.fechaSalida)} → ${fechaCorta(currentSol.fechaLlegada)} (${currentSol.dias} días)</strong></div>
       <div class="rr"><span style="color:var(--text2)">Viáticos estimados</span><strong>${fmt(currentSol.viaticos)}</strong></div>
       <div class="rr"><span style="color:var(--text2)">Hospedaje estimado</span><strong>${fmt(currentSol.hospedaje)}</strong></div>
       ${isT?`<div class="rr"><span style="color:var(--text2)">Reserva</span><strong>${fmt(currentSol.reserva)}</strong></div>
@@ -1332,7 +1332,7 @@ function renderRendicion(){
         <div style="font-size:13px;margin-bottom:.75rem">
           <div class="rr"><span style="color:var(--text2)">Solicitante</span><strong>${currentSol.solicitante}</strong></div>
           <div class="rr"><span style="color:var(--text2)">Destino</span><strong>${currentSol.destino}</strong></div>
-          <div class="rr"><span style="color:var(--text2)">Período</span><strong>${currentSol.fechaSalida} → ${currentSol.fechaLlegada} (${currentSol.dias} días)</strong></div>
+          <div class="rr"><span style="color:var(--text2)">Período</span><strong>${fechaCorta(currentSol.fechaSalida)} → ${fechaCorta(currentSol.fechaLlegada)} (${currentSol.dias} días)</strong></div>
           <div class="rr"><span style="color:var(--text2)">Viáticos estimados</span><strong>${fmt(currentSol.viaticos)}</strong></div>
           <div class="rr"><span style="color:var(--text2)">Hospedaje estimado</span><strong>${fmt(currentSol.hospedaje)}</strong></div>
           <div class="rr"><span style="color:var(--text2)">Transporte</span><strong>${currentSol.transporte}</strong></div>
@@ -1639,7 +1639,7 @@ function imprimirRendicion(){
   <table>
     <tr><th>ID</th><th>Solicitante</th><th>Destino</th><th>Período</th><th>Transporte</th></tr>
     <tr><td>${s.id}</td><td>${s.solicitante}</td><td>${s.destino}</td>
-        <td>${s.fechaSalida} → ${s.fechaLlegada} (${s.dias} días)</td>
+        <td>${fechaCorta(s.fechaSalida)} → ${fechaCorta(s.fechaLlegada)} (${s.dias} días)</td>
         <td>${s.transporte}</td></tr>
   </table>
 
@@ -2061,7 +2061,7 @@ function renderTesoreria(){
           <div><div style="font-weight:500;font-size:15px;margin-bottom:3px">${s.destino}</div>
           <div style="font-size:12px;color:var(--text2);display:flex;gap:8px;align-items:center;flex-wrap:wrap">
             <span>${s.solicitante}</span><span class="idchip">${s.id}</span>
-            <span>${s.fechaSalida} → ${s.fechaLlegada}</span>
+            <span>${fechaCorta(s.fechaSalida)} → ${fechaCorta(s.fechaLlegada)}</span>
           </div></div>
           <button class="btn in" style="font-size:12px;padding:5px 12px" onclick="irRendicion(${idx})"><i class="ti ti-eye"></i> Ver detalle</button>
           ${btnComprobantes(s)}
@@ -2455,7 +2455,7 @@ function renderDashboard(){
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
               <span style="font-weight:500">${s.destino}</span>
               <span class="idchip">${s.id}</span>
-              <span style="font-size:12px;color:var(--text2)">${s.solicitante} · ${s.fechaSalida}</span>
+              <span style="font-size:12px;color:var(--text2)">${s.solicitante} · ${fechaCorta(s.fechaSalida)}</span>
             </div>
             <div style="display:flex;gap:10px;align-items:center">
               <span style="font-size:13px">${fmt(gas)} / ${fmt(tot)}</span>
