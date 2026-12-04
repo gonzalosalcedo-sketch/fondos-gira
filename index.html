@@ -1367,6 +1367,20 @@ function dibujarGraficosRendicion(){
 // Saldo = fondos recibidos − consumido: positivo → el solicitante devuelve; negativo → la empresa le reintegra
 function saldoTxt(saldo){return saldo>0?'A devolver':saldo<0?'A reintegrar':'Saldo';}
 
+// Reabrir una rendición cerrada (solo tesorero): vuelve a "Rendición enviada" para revisarla de nuevo
+async function reabrirRendicion(){
+  const s=currentSol;
+  if(!s||ROL!=='tesorero'||s.status!=='cerrado')return;
+  if(!confirm('¿Reabrir la rendición "'+(s.destino||s.id)+'"? Vuelve al estado "Rendición enviada" para que puedas revisarla, observarla o cerrarla de nuevo.'))return;
+  try{
+    await api({action:'updateStatus',id:s.id,status:'rendido',usuario:(USER&&(USER.nombre||USER.email))||'Tesorero'});
+    s.status='rendido';
+    const g=solicitudes.find(x=>x.id===s.id); if(g)g.status='rendido';
+    updateBadges(); renderRendicion();
+    showToast('Rendición reabierta. Quedó como "Rendición enviada".','ok');
+  }catch(e){showToast('Error: '+e.message,'er');}
+}
+
 function irRendicion(idx){
   currentSol=solicitudes[idx];
   gastoRows=currentSol.gastos?JSON.parse(JSON.stringify(currentSol.gastos)):[];
@@ -1480,7 +1494,10 @@ function renderRendicion(){
     ${currentSol.status==='rendido'&&!(isT&&esSuSolicitud)?`<div style="font-size:13px;color:var(--ok-t);background:var(--ok-bg);border:0.5px solid var(--ok-b);border-radius:var(--r);padding:10px 14px"><i class="ti ti-check"></i> Rendición enviada — pendiente de revisión.</div>`:''}
     ${currentSol.status==='cerrado'?`<div style="display:flex;justify-content:space-between;align-items:center;background:var(--bg2);border:0.5px solid var(--border);border-radius:var(--r);padding:10px 14px">
       <span style="font-size:13px;color:var(--text2)"><i class="ti ti-archive"></i> Rendición cerrada y archivada.</span>
-      <button class="btn" onclick="imprimirRendicion()" style="font-size:12px;padding:6px 14px"><i class="ti ti-printer"></i> Imprimir rendición</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        ${ROL==='tesorero'?`<button class="btn wa" onclick="reabrirRendicion()" style="font-size:12px;padding:6px 14px" title="Volver a estado Rendición enviada"><i class="ti ti-lock-open"></i> Reabrir rendición</button>`:''}
+        <button class="btn" onclick="imprimirRendicion()" style="font-size:12px;padding:6px 14px"><i class="ti ti-printer"></i> Imprimir rendición</button>
+      </div>
     </div>`:''}
     ${(currentSol.status==='rendido'&&ROL==='tesorero')?(()=>{
       const hayAlertasSinRevisar = alertasActuales && alertasActuales.tieneAlertas && !alertasActuales.revisadas;
