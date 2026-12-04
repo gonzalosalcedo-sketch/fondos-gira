@@ -1323,6 +1323,38 @@ function verDetalleFondos(){
   openOv('ov-fondos-det');
 }
 
+// Gráficos de la rendición actual (por rubro y por tipo), igual que en el Dashboard
+let rendChart=[];
+function dibujarGraficosRendicion(){
+  rendChart.forEach(c=>{try{c.destroy()}catch(e){}});rendChart=[];
+  const box=document.getElementById('rc-graficos');
+  const cr=document.getElementById('rc-rubro'),ct=document.getElementById('rc-tipo');
+  if(!box||!cr||!ct||typeof Chart==='undefined')return;
+  const porRubro={},porTipo={};
+  gastoRows.forEach(g=>{
+    const imp=parseFloat(g.importe)||0; if(!imp)return;
+    const r=(RUBROS.find(x=>x.cod===parseInt(g.rubro))||{}).desc||'Otros';
+    porRubro[r]=(porRubro[r]||0)+imp;
+    const t=g.tipo||'Otro'; porTipo[t]=(porTipo[t]||0)+imp;
+  });
+  const re=Object.entries(porRubro).sort((a,b)=>b[1]-a[1]);
+  const te=Object.entries(porTipo).sort((a,b)=>b[1]-a[1]);
+  if(!re.length){box.style.display='none';return;}
+  box.style.display='';
+  const PAL=['#378add','#1d9e75','#d85a30','#ba7517','#534ab7','#993556','#639922','#e24b4a','#185fa5','#0f6e56'];
+  const pesos=v=>'$'+Math.round(v).toLocaleString('es-AR');
+  rendChart.push(new Chart(cr,{type:'doughnut',
+    data:{labels:re.map(([r])=>r),datasets:[{data:re.map(([,v])=>Math.round(v)),backgroundColor:PAL,borderWidth:2,borderColor:'transparent'}]},
+    options:{maintainAspectRatio:false,cutout:'60%',plugins:{
+      legend:{position:'right',labels:{font:{size:10},boxWidth:10}},
+      tooltip:{callbacks:{label:c=>' '+c.label+': '+pesos(c.parsed)}}}}}));
+  rendChart.push(new Chart(ct,{type:'bar',
+    data:{labels:te.map(([t])=>t),datasets:[{data:te.map(([,v])=>Math.round(v)),backgroundColor:PAL,borderRadius:4}]},
+    options:{maintainAspectRatio:false,plugins:{legend:{display:false},
+      tooltip:{callbacks:{label:c=>' '+pesos(c.parsed.y)}}},
+      scales:{y:{ticks:{callback:v=>pesos(v),font:{size:10}}},x:{ticks:{font:{size:10}}}}}}));
+}
+
 function irRendicion(idx){
   currentSol=solicitudes[idx];
   gastoRows=currentSol.gastos?JSON.parse(JSON.stringify(currentSol.gastos)):[];
@@ -1420,6 +1452,14 @@ function renderRendicion(){
       <div id="gt"></div>
     </div>
 
+    <div class="card" id="rc-graficos" style="${gastoRows.length?'':'display:none'}">
+      <div class="ctitle">Resumen de gastos</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem">
+        <div><div style="font-size:11px;font-weight:500;color:var(--text2);margin-bottom:.5rem">POR RUBRO</div><div style="position:relative;height:230px"><canvas id="rc-rubro"></canvas></div></div>
+        <div><div style="font-size:11px;font-weight:500;color:var(--text2);margin-bottom:.5rem">POR TIPO DE COMPROBANTE</div><div style="position:relative;height:230px"><canvas id="rc-tipo"></canvas></div></div>
+      </div>
+    </div>
+
     <div class="card">
       <div class="ctitle">Resumen por tipo de comprobante</div>
       <div id="rcomp">${renderResumen(byTipo,gasAct,saldo)}</div>
@@ -1452,6 +1492,7 @@ function renderRendicion(){
     })():''}
   `;
   renderGastoTable();
+  setTimeout(dibujarGraficosRendicion,60);
 }
 
 async function autorizarDesdeApp(idx){
@@ -1827,6 +1868,7 @@ function updR(){
   if(es){es.textContent=fmt(Math.abs(saldo));es.style.color=`var(--${saldo>=0?'wa':'ok'}-t)`;}
   const byTipo={};gastoRows.forEach(g=>{byTipo[g.tipo]=(byTipo[g.tipo]||0)+(parseFloat(g.importe)||0);});
   const rc=document.getElementById('rcomp');if(rc)rc.innerHTML=renderResumen(byTipo,gasAct,saldo);
+  clearTimeout(window._rcT);window._rcT=setTimeout(dibujarGraficosRendicion,400);
 }
 function simScan(){
   // Mostrar opciones: cámara directa o galería
