@@ -1461,7 +1461,7 @@ function renderRendicion(){
     </div>
 
     <div class="card">
-      <div class="ctitle">Resumen por tipo de comprobante</div>
+      <div class="ctitle">Resumen de gastos por rubro y tipo de comprobante</div>
       <div id="rcomp">${renderResumen(byTipo,gasAct,saldo)}</div>
     </div>
 
@@ -1518,10 +1518,25 @@ async function rechazarAuthDesdeApp(idx){
 }
 
 function renderResumen(byTipo,gasAct,saldo){
-  if(!Object.keys(byTipo).length)return'<p style="font-size:13px;color:var(--text2)">Sin gastos cargados.</p>';
-  return Object.entries(byTipo).map(([t,v])=>`<div class="rr"><span style="color:var(--text2)">${t}</span><strong>${fmt(v)}</strong></div>`).join('')
-    +`<div class="rr rrt"><span>Total</span><span>${fmt(gasAct)}</span></div>
-    <div class="rr"><span style="color:var(--text2)">${saldo>=0?'A reintegrar':'El tesorero debe abonar'}</span>
+  // Dos tablas a la par: por rubro y por tipo de comprobante (se imprimen bien en PDF)
+  const porRubro={},porTipo={};
+  gastoRows.forEach(g=>{
+    const imp=parseFloat(g.importe)||0; if(!imp)return;
+    const r=(RUBROS.find(x=>x.cod===parseInt(g.rubro))||{}).desc||'Otros';
+    porRubro[r]=(porRubro[r]||0)+imp;
+    const t=g.tipo||'Otro'; porTipo[t]=(porTipo[t]||0)+imp;
+  });
+  if(!Object.keys(porTipo).length)return'<p style="font-size:13px;color:var(--text2)">Sin gastos cargados.</p>';
+  const tabla=(titulo,obj)=>`<div>
+      <div style="font-size:11px;font-weight:500;color:var(--text2);margin-bottom:.25rem">${titulo}</div>
+      ${Object.entries(obj).sort((x,y)=>y[1]-x[1]).map(([k,v])=>`<div class="rr"><span style="color:var(--text2)">${k}</span><strong>${fmt(v)}</strong></div>`).join('')}
+      <div class="rr rrt"><span>Total consumido</span><span>${fmt(gasAct)}</span></div>
+    </div>`;
+  return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1.5rem">
+      ${tabla('POR RUBRO',porRubro)}
+      ${tabla('POR TIPO DE COMPROBANTE',porTipo)}
+    </div>
+    <div class="rr" style="margin-top:.75rem;border-top:0.5px solid var(--border)"><span style="color:var(--text2)">${saldo>=0?'A reintegrar':'El tesorero debe abonar'}</span>
     <span style="font-weight:500;color:var(--${saldo>=0?'wa':'ok'}-t)">${fmt(Math.abs(saldo))}</span></div>`;
 }
 // Fecha del comprobante: se guarda como AAAA-MM-DD
@@ -1748,7 +1763,7 @@ function imprimirRendicion(){
         <tr><th>Rubro</th><th style="text-align:right">Importe</th><th style="text-align:right">%</th></tr>
         ${filasRubro}
         <tr style="background:#e8f0f8;font-weight:bold">
-          <td>TOTAL</td><td style="text-align:right">${fmt(gas)}</td><td style="text-align:right">100%</td>
+          <td>TOTAL CONSUMIDO</td><td style="text-align:right">${fmt(gas)}</td><td style="text-align:right">100%</td>
         </tr>
       </table>
     </div>
@@ -1758,7 +1773,7 @@ function imprimirRendicion(){
         <tr><th>Tipo</th><th style="text-align:right">Importe</th></tr>
         ${filasTipo}
         <tr style="background:#e8f0f8;font-weight:bold">
-          <td>TOTAL</td><td style="text-align:right">${fmt(gas)}</td>
+          <td>TOTAL CONSUMIDO</td><td style="text-align:right">${fmt(gas)}</td>
         </tr>
       </table>
     </div>
