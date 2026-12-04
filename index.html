@@ -477,6 +477,18 @@ table.gt tr:last-child td{border-bottom:none}
 
 <!-- BARRA SUPERIOR FIJA (header + pestañas) -->
 <div class="topbar">
+<!-- OVERLAY DETALLE DE FONDOS RECIBIDOS -->
+<div class="ov" id="ov-fondos-det">
+  <div class="ovbox" style="width:min(460px,96vw)">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:.25rem">
+      <div style="font-weight:500;font-size:15px"><i class="ti ti-cash"></i> Detalle de fondos recibidos</div>
+      <button class="btn" onclick="closeOv('ov-fondos-det')">Cerrar</button>
+    </div>
+    <div id="fd-titulo" style="font-size:12px;color:var(--text2);margin-bottom:1rem"></div>
+    <div id="fd-cuerpo"></div>
+  </div>
+</div>
+
 <!-- HEADER -->
 <div class="hdr">
   <div class="hdr-brand">
@@ -1285,6 +1297,32 @@ function btnComprobantes(s){
   return `<a class="btn" href="https://drive.google.com/drive/folders/${encodeURIComponent(s.folderId)}" target="_blank" rel="noopener" style="font-size:12px;padding:5px 12px;text-decoration:none;white-space:nowrap" title="Ver las fotos de los comprobantes en Drive"><i class="ti ti-photo"></i> Comprobantes</a>`;
 }
 
+// Detalle de fondos recibidos (ventana emergente desde la rendición)
+function verDetalleFondos(){
+  const s=currentSol; if(!s)return;
+  const fila=(l,v,sub)=>`<tr><td style="padding:8px 0;color:var(--text2)">${l}${sub?`<div style="font-size:11px;color:var(--text3)">${sub}</div>`:''}</td><td style="padding:8px 0;text-align:right;font-weight:500">${v}</td></tr>`;
+  const porDia=(m)=>s.dias>0&&m>0?fmt(Math.round(m/s.dias))+' por día × '+s.dias+' días':'';
+  const g=gastoRows.reduce((a,x)=>a+(parseFloat(x.importe)||0),0);
+  const saldo=total(s)-g;
+  document.getElementById('fd-titulo').textContent=(s.destino||'')+' — '+(s.solicitante||'');
+  document.getElementById('fd-cuerpo').innerHTML=`
+    <table style="width:100%;border-collapse:collapse;font-size:14px">
+      ${fila('Viáticos',fmt(s.viaticos),porDia(s.viaticos))}
+      ${fila('Hospedaje',fmt(s.hospedaje),porDia(s.hospedaje))}
+      ${fila('Fondo de reserva',fmt(s.reserva))}
+      <tr style="border-top:0.5px solid var(--border)"><td style="padding:10px 0;font-weight:500">Total recibido</td><td style="padding:10px 0;text-align:right;font-weight:600;font-size:16px">${fmt(total(s))}</td></tr>
+    </table>
+    <div style="border-top:0.5px solid var(--border);margin-top:.5rem;padding-top:.75rem;font-size:13px;display:grid;grid-template-columns:auto 1fr;gap:6px 14px">
+      <span style="color:var(--text2)">ID</span><span><span class="idchip">${s.id}</span></span>
+      <span style="color:var(--text2)">Período</span><span>${fechaCorta(s.fechaSalida)} → ${fechaCorta(s.fechaLlegada)} (${s.dias} días)</span>
+      <span style="color:var(--text2)">Transporte</span><span>${s.transporte||'—'}</span>
+      ${s.autorizante?`<span style="color:var(--text2)">Autorizó</span><span>${s.autorizante}</span>`:''}
+      <span style="color:var(--text2)">Gastado</span><span>${fmt(g)}</span>
+      <span style="color:var(--text2)">${saldo>=0?'A reintegrar':'A recibir'}</span><span style="font-weight:500;color:var(--${saldo>=0?'wa':'ok'}-t)">${fmt(Math.abs(saldo))}</span>
+    </div>`;
+  openOv('ov-fondos-det');
+}
+
 function irRendicion(idx){
   currentSol=solicitudes[idx];
   gastoRows=currentSol.gastos?JSON.parse(JSON.stringify(currentSol.gastos)):[];
@@ -1350,7 +1388,7 @@ function renderRendicion(){
 
     <div class="card">
       <div class="mrow">
-        <div class="met"><div class="ml">Fondos recibidos</div><div class="mv">${fmt(tot)}</div></div>
+        <div class="met" style="cursor:pointer" onclick="verDetalleFondos()" title="Ver detalle de los fondos recibidos"><div class="ml" style="display:flex;justify-content:space-between;gap:6px">Fondos recibidos <span style="color:var(--in-t);text-decoration:underline">Ver detalle</span></div><div class="mv">${fmt(tot)}</div></div>
         <div class="met"><div class="ml">Gastado</div><div class="mv" id="rm-g">${fmt(gasAct)}</div></div>
         <div class="met"><div class="ml">${saldo>=0?'A reintegrar':'A recibir'}</div>
           <div class="mv" id="rm-s" style="color:var(--${saldo>=0?'wa':'ok'}-t)">${fmt(Math.abs(saldo))}</div></div>
