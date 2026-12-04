@@ -1452,14 +1452,6 @@ function renderRendicion(){
       <div id="gt"></div>
     </div>
 
-    <div class="card" id="rc-graficos" style="${gastoRows.length?'':'display:none'}">
-      <div class="ctitle">Resumen de gastos</div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem">
-        <div><div style="font-size:11px;font-weight:500;color:var(--text2);margin-bottom:.5rem">POR RUBRO</div><div style="position:relative;height:230px"><canvas id="rc-rubro"></canvas></div></div>
-        <div><div style="font-size:11px;font-weight:500;color:var(--text2);margin-bottom:.5rem">POR TIPO DE COMPROBANTE</div><div style="position:relative;height:230px"><canvas id="rc-tipo"></canvas></div></div>
-      </div>
-    </div>
-
     <div class="card">
       <div class="ctitle">Resumen de gastos por rubro y tipo de comprobante</div>
       <div id="rcomp">${renderResumen(byTipo,gasAct,saldo)}</div>
