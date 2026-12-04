@@ -861,8 +861,11 @@ function checkVencimientos(){
 
 // ── FILTRO POR SOLICITANTE (Todas las solicitudes, Seguimiento, Tesorería) ──
 let filtroSolicitante='';
+let filtroEstado=''; // estado de la solicitud/rendición ('vencido' = rendición vencida)
 function filtrarPorSolicitante(lista){
-  return filtroSolicitante?lista.filter(s=>(s.solicitante||'')===filtroSolicitante):lista;
+  let l=filtroSolicitante?lista.filter(s=>(s.solicitante||'')===filtroSolicitante):lista;
+  if(filtroEstado) l=l.filter(s=>filtroEstado==='vencido'?estaVencida(s):s.status===filtroEstado);
+  return l;
 }
 function filtroSolicitanteHTML(renderFn){
   const nombres=[...new Set(solicitudes.map(s=>s.solicitante).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
@@ -873,7 +876,13 @@ function filtroSolicitanteHTML(renderFn){
       <option value="">Todos</option>
       ${nombres.map(n=>`<option value="${q(n)}"${n===filtroSolicitante?' selected':''}>${q(n)}</option>`).join('')}
     </select>
-    ${filtroSolicitante?`<button class="fbtn" onclick="filtroSolicitante='';${renderFn}()"><i class="ti ti-x"></i> Quitar filtro</button>`:''}
+    <label style="font-size:12px;color:var(--text2);white-space:nowrap;margin-left:6px"><i class="ti ti-flag"></i> Estado</label>
+    <select style="width:auto;min-width:200px;max-width:100%" onchange="filtroEstado=this.value;${renderFn}()">
+      <option value="">Todos</option>
+      ${Object.keys(ESTADOS).filter(k=>solicitudes.some(s=>s.status===k)||filtroEstado===k).map(k=>`<option value="${k}"${k===filtroEstado?' selected':''}>${ESTADOS[k]}</option>`).join('')}
+      <option value="vencido"${filtroEstado==='vencido'?' selected':''}>Rendición vencida</option>
+    </select>
+    ${(filtroSolicitante||filtroEstado)?`<button class="fbtn" onclick="filtroSolicitante='';filtroEstado='';${renderFn}()"><i class="ti ti-x"></i> Quitar filtros</button>`:''}
   </div>`;
 }
 
