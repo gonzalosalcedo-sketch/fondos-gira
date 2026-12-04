@@ -1327,7 +1327,7 @@ function verDetalleFondos(){
       <span style="color:var(--text2)">Transporte</span><span>${s.transporte||'—'}</span>
       ${s.autorizante?`<span style="color:var(--text2)">Autorizó</span><span>${s.autorizante}</span>`:''}
       <span style="color:var(--text2)">Gastado</span><span>${fmt(g)}</span>
-      <span style="color:var(--text2)">${saldo>=0?'A reintegrar':'A recibir'}</span><span style="font-weight:500;color:var(--${saldo>=0?'wa':'ok'}-t)">${fmt(Math.abs(saldo))}</span>
+      <span style="color:var(--text2)">${saldoTxt(saldo)}</span><span style="font-weight:500;color:var(--${saldo>=0?'wa':'ok'}-t)">${fmt(Math.abs(saldo))}</span>
     </div>`;
   openOv('ov-fondos-det');
 }
@@ -1363,6 +1363,9 @@ function dibujarGraficosRendicion(){
       tooltip:{callbacks:{label:c=>' '+pesos(c.parsed.y)}}},
       scales:{y:{ticks:{callback:v=>pesos(v),font:{size:10}}},x:{ticks:{font:{size:10}}}}}}));
 }
+
+// Saldo = fondos recibidos − consumido: positivo → el solicitante devuelve; negativo → la empresa le reintegra
+function saldoTxt(saldo){return saldo>0?'A devolver':saldo<0?'A reintegrar':'Saldo';}
 
 function irRendicion(idx){
   currentSol=solicitudes[idx];
@@ -1431,7 +1434,7 @@ function renderRendicion(){
       <div class="mrow">
         <div class="met" style="cursor:pointer" onclick="verDetalleFondos()" title="Ver detalle de los fondos recibidos"><div class="ml" style="display:flex;justify-content:space-between;gap:6px">Fondos recibidos <span style="color:var(--in-t);text-decoration:underline">Ver detalle</span></div><div class="mv">${fmt(tot)}</div></div>
         <div class="met"><div class="ml">Gastado</div><div class="mv" id="rm-g">${fmt(gasAct)}</div></div>
-        <div class="met"><div class="ml">${saldo>=0?'A reintegrar':'A recibir'}</div>
+        <div class="met"><div class="ml" id="rm-sl">${saldoTxt(saldo)}</div>
           <div class="mv" id="rm-s" style="color:var(--${saldo>=0?'wa':'ok'}-t)">${fmt(Math.abs(saldo))}</div></div>
       </div>
     </div>
@@ -1537,7 +1540,7 @@ function renderResumen(byTipo,gasAct,saldo){
       ${tabla('POR RUBRO',porRubro)}
       ${tabla('POR TIPO DE COMPROBANTE',porTipo)}
     </div>
-    <div class="rr" style="margin-top:.75rem;border-top:0.5px solid var(--border)"><span style="color:var(--text2)">${saldo>=0?'A reintegrar':'El tesorero debe abonar'}</span>
+    <div class="rr" style="margin-top:.75rem;border-top:0.5px solid var(--border)"><span style="color:var(--text2)">${saldoTxt(saldo)}</span>
     <span style="font-weight:500;color:var(--${saldo>=0?'wa':'ok'}-t)">${fmt(Math.abs(saldo))}</span></div>`;
 }
 // Fecha del comprobante: se guarda como AAAA-MM-DD
@@ -1743,7 +1746,7 @@ function imprimirRendicion(){
   <div class="resumen">
     <div class="met"><div class="ml">Fondos recibidos</div><div class="mv">${fmt(tot)}</div></div>
     <div class="met"><div class="ml">Total gastado</div><div class="mv">${fmt(gas)}</div></div>
-    <div class="met"><div class="ml">${saldo>=0?'A reintegrar':'A recibir'}</div>
+    <div class="met"><div class="ml">${saldoTxt(saldo)}</div>
       <div class="mv ${saldo>=0?'saldo-pos':'saldo-neg'}">${fmt(Math.abs(saldo))}</div></div>
   </div>
 
@@ -1786,7 +1789,6 @@ function imprimirRendicion(){
     <div class="firma-box">Fecha de aprobación<br><br>&nbsp;</div>
   </div>
 
-  <script>setTimeout(()=>window.print(),400);<\/script>
   </body></html>`;
 
   const win=window.open('','_blank');
@@ -1882,6 +1884,7 @@ function updR(){
   const eg=document.getElementById('rm-g'),es=document.getElementById('rm-s');
   if(eg)eg.textContent=fmt(gasAct);
   if(es){es.textContent=fmt(Math.abs(saldo));es.style.color=`var(--${saldo>=0?'wa':'ok'}-t)`;}
+  const esl=document.getElementById('rm-sl');if(esl)esl.textContent=saldoTxt(saldo);
   const byTipo={};gastoRows.forEach(g=>{byTipo[g.tipo]=(byTipo[g.tipo]||0)+(parseFloat(g.importe)||0);});
   const rc=document.getElementById('rcomp');if(rc)rc.innerHTML=renderResumen(byTipo,gasAct,saldo);
   clearTimeout(window._rcT);window._rcT=setTimeout(dibujarGraficosRendicion,400);
@@ -2166,7 +2169,7 @@ function renderTesoreria(){
         <div style="display:flex;gap:1.5rem;font-size:13px;flex-wrap:wrap;margin-bottom:.75rem">
           <span>Entregado: <strong>${fmt(tot)}</strong></span>
           <span>Gastado: <strong>${fmt(gas)}</strong></span>
-          <span style="font-weight:500;color:var(--${saldo>=0?'wa':'ok'}-t)">${saldo>=0?'Reintegra':'Recibe'}: ${fmt(Math.abs(saldo))}</span>
+          <span style="font-weight:500;color:var(--${saldo>=0?'wa':'ok'}-t)">${saldoTxt(saldo)}: ${fmt(Math.abs(saldo))}</span>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn ok" onclick="cerrar(${idx})"><i class="ti ti-check"></i> Aprobar y cerrar</button>
@@ -2526,7 +2529,7 @@ function renderDashboard(){
       <div class="met"><div class="ml">Giras</div><div class="mv">${filtered.length}</div></div>
       <div class="met"><div class="ml">Entregado</div><div class="mv" style="font-size:16px">${fmt(te)}</div></div>
       <div class="met"><div class="ml">Gastado</div><div class="mv" style="font-size:16px">${fmt(tg)}</div></div>
-      <div class="met"><div class="ml">${ts>=0?'Reintegro':'A devolver'}</div><div class="mv" style="font-size:16px;color:var(--${ts>=0?'wa':'ok'}-t)">${fmt(Math.abs(ts))}</div></div>
+      <div class="met"><div class="ml">${saldoTxt(ts)}</div><div class="mv" style="font-size:16px;color:var(--${ts>=0?'wa':'ok'}-t)">${fmt(Math.abs(ts))}</div></div>
     </div>
     ${!filtered.length?`<div class="card" style="text-align:center;padding:2rem"><p style="color:var(--text2)">Sin rendiciones en el período.</p></div>`:`
     <div class="dash-charts-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem">
