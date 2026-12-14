@@ -624,12 +624,48 @@ function api(params){
 }
 // Guardar gastos por POST (sin límite de tamaño de URL). Si el Apps Script
 // todavía no acepta saveGastos por POST, cae al GET anterior (sirve sólo para rendiciones chicas).
+let _saveGastosEnCurso=null; // evita dos guardados simultáneos (doble toque, Guardar + Enviar)
 function apiSaveGastos(params){
-  return apiPost(params).catch(e=>{
+  if(_saveGastosEnCurso)return Promise.reject(new Error('Ya hay un guardado en curso. Esperá a que termine.'));
+  _saveGastosEnCurso=apiPost(params).catch(e=>{
     if(e&&/no reconocida/i.test(e.message||''))return api(params);
     if(e&&/^Timeout/.test(e.message||''))throw new Error('Timeout guardando gastos. Recargá la rendición para ver si quedaron guardados antes de reintentar.');
     throw e;
-  });
+  }).finally(()=>{_saveGastosEnCurso=null;});
+  return _saveGastosEnCurso;
+}
+
+// Comprobantes duplicados: mismo N° + mismo importe, o (sin N° en alguno) misma fecha + mismo importe.
+// Si hay duplicados no se guarda: el usuario tiene que cargar o corregir el N° del comprobante repetido.
+function buscarDuplicados(){
+  const norm=s=>String(s||'').toLowerCase().split(/[^0-9a-z]+/).filter(Boolean).map(p=>p.replace(/^0+(?=.)/,'')).join('-');
+  const res=[];
+  for(let j=1;j<gastoRows.length;j++){
+    const b=gastoRows[j], ib=Math.round((parseFloat(b.importe)||0)*100);
+    if(!ib)continue;
+    for(let i=0;i<j;i++){
+      const a=gastoRows[i];
+      if(Math.round((parseFloat(a.importe)||0)*100)!==ib)continue;
+      const na=norm(a.nroComprobante), nb=norm(b.nroComprobante);
+      const fa=fechaISO(a.fechaComprobante), fb=fechaISO(b.fechaComprobante);
+      let motivo='';
+      if(na&&nb){ if(na===nb) motivo='mismo N° de comprobante e importe'; }
+      else if(fa&&fb&&fa===fb) motivo='misma fecha e importe, sin N° de comprobante';
+      else if(!fa&&!fb) motivo='mismo importe, sin N° ni fecha de comprobante';
+      if(motivo){res.push({i,j,motivo});break;}
+    }
+  }
+  return res;
+}
+function validarSinDuplicados(){
+  const dups=buscarDuplicados();
+  document.querySelectorAll('.nro-dup').forEach(x=>{x.classList.remove('nro-dup');x.style.borderColor='';});
+  if(!dups.length)return true;
+  dups.forEach(d=>{const inp=document.getElementById('nro-'+d.j);if(inp){inp.classList.add('nro-dup');inp.style.borderColor='var(--er-b)';}});
+  const primero=document.getElementById('nro-'+dups[0].j); if(primero){primero.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>primero.focus(),400);}
+  const lista=dups.map(d=>'• Comprobante '+(d.j+1)+' repite al comprobante '+(d.i+1)+' ('+d.motivo+', '+fmt(gastoRows[d.j].importe)+')').join('\n');
+  alert('No se puede guardar: hay comprobantes duplicados.\n\n'+lista+'\n\nCargá o corregí el N° de comprobante del gasto repetido (o eliminalo si está de más).');
+  return false;
 }
 function apiJsonp(params){
   return new Promise((resolve,reject)=>{
@@ -1658,6 +1694,7 @@ function renderPanelAlertas(){
 // Guardar gastos sin enviar la rendición
 async function guardarGastosParcial(){
   if(!gastoRows.length){showToast('No hay gastos para guardar','wa');return;}
+  if(!validarSinDuplicados())return;
   const btn=document.getElementById('btn-guardar-parcial');
   if(btn){btn.disabled=true;btn.innerHTML='<div class="spin"></div> Guardando...';}
   try{
@@ -1860,7 +1897,7 @@ function renderGastoTable(){
           </div>
           <div>
             <label style="font-size:11px;color:var(--text2);display:block;margin-bottom:3px">N° comprobante</label>
-            <input style="width:100%;font-size:13px;padding:6px 8px"
+            <input id="nro-${i}" style="width:100%;font-size:13px;padding:6px 8px"
               value="${g.nroComprobante||''}" placeholder="Ej: 0001-00012345"
               oninput="gastoRows[${i}].nroComprobante=this.value">
           </div>
@@ -2087,6 +2124,7 @@ function resizeImage(file, maxWidth, quality){
 // API key manejada en el Apps Script
 async function _enviarRend(){
   if(!gastoRows.length){showToast('Cargá al menos un comprobante','wa');return;}
+  if(!validarSinDuplicados())return;
   const btn = document.querySelector('.btn.pr[onclick*="enviar"]') || document.querySelector('.btn.pr');
   if(btn){btn.disabled=true; btn.innerHTML='<div class="spin"></div> Enviando...';}
 
